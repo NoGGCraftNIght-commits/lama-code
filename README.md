@@ -15,7 +15,21 @@ Ein lokaler KI-Coding-Agent für **Ollama** – als Desktop-App für Linux, macO
 
 Voraussetzungen: siehe [requirements.md](requirements.md).
 
-## Starten
+## Download
+
+Fertige Dateien unter [Releases](https://github.com/NoGGCraftNIght-commits/lama-code/releases):
+
+| System | Datei |
+|--------|-------|
+| Linux | `.AppImage` (ausführbar machen: `chmod +x`, starten), `.deb` |
+| Windows | `.exe` (Installer) oder `.msi` |
+| macOS (Apple Silicon) | `Lama-Code-macOS.app.zip` (entpacken, `Lama Code.app` in Programme ziehen) oder `.dmg` |
+
+macOS: die App ist nicht signiert. Beim ersten Start Rechtsklick → Öffnen, oder `xattr -dr com.apple.quarantine "/Applications/Lama Code.app"`.
+
+Neues Release: Tag pushen (`git tag v0.1.1 && git push --tags`), die Action baut und hängt alles an.
+
+## Aus dem Quellcode starten
 
 ```sh
 git clone https://github.com/NoGGCraftNIght-commits/lama-code

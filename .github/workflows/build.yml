@@ -7,12 +7,21 @@ on:
   pull_request:
   workflow_dispatch:
 
+permissions:
+  contents: write
+
 jobs:
   build:
     strategy:
       fail-fast: false
       matrix:
-        os: [ubuntu-22.04, macos-latest, windows-latest]
+        include:
+          - os: ubuntu-22.04
+            bundles: appimage,deb
+          - os: macos-latest
+            bundles: app,dmg
+          - os: windows-latest
+            bundles: nsis,msi
     runs-on: ${{ matrix.os }}
     steps:
       - uses: actions/checkout@v4
@@ -24,7 +33,7 @@ jobs:
         if: runner.os == 'Linux'
         run: |
           sudo apt-get update
-          sudo apt-get install -y libwebkit2gtk-4.1-dev libsoup-3.0-dev libgtk-3-dev librsvg2-dev libayatana-appindicator3-dev
+          sudo apt-get install -y libwebkit2gtk-4.1-dev libsoup-3.0-dev libgtk-3-dev librsvg2-dev libayatana-appindicator3-dev patchelf
       - name: Test
         working-directory: src-tauri
         run: cargo test
@@ -32,15 +41,26 @@ jobs:
         run: cargo install tauri-cli --version "^2" --locked
       - name: Build installers
         working-directory: src-tauri
-        run: cargo tauri build
+        run: cargo tauri build --bundles ${{ matrix.bundles }}
+      - name: Collect files
+        shell: bash
+        run: |
+          mkdir dist
+          b=src-tauri/target/release/bundle
+          case "$RUNNER_OS" in
+            Linux)   cp $b/appimage/*.AppImage $b/deb/*.deb dist/ ;;
+            macOS)   (cd $b/macos && ditto -c -k --keepParent "Lama Code.app" "$GITHUB_WORKSPACE/dist/Lama-Code-macOS.app.zip")
+                     cp $b/dmg/*.dmg dist/ ;;
+            Windows) cp $b/nsis/*.exe $b/msi/*.msi dist/ ;;
+          esac
+          ls -la dist
       - uses: actions/upload-artifact@v4
         with:
           name: lama-code-${{ runner.os }}
-          path: |
-            src-tauri/target/release/bundle/**/*.deb
-            src-tauri/target/release/bundle/**/*.rpm
-            src-tauri/target/release/bundle/**/*.AppImage
-            src-tauri/target/release/bundle/**/*.dmg
-            src-tauri/target/release/bundle/**/*.msi
-            src-tauri/target/release/bundle/**/*.exe
-          if-no-files-found: ignore
+          path: dist/*
+      - name: Attach to GitHub release
+        if: startsWith(github.ref, 'refs/tags/v')
+        uses: softprops/action-gh-release@v2
+        with:
+          files: dist/*
+          generate_release_notes: true
