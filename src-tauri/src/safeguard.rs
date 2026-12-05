@@ -31,6 +31,22 @@ const SAFE_UNIX: &[&str] = &[
 const SAFE_WIN: &[&str] = &["dir", "type", "findstr", "where", "echo", "tree", "cd", "ver"];
 const SAFE_GIT: &[&str] = &["status", "log", "diff", "show", "rev-parse", "ls-files", "blame", "shortlog"];
 const FIND_BAD: &[&str] = &["-exec", "-execdir", "-delete", "-ok", "-okdir", "-fprint", "-fprintf", "-fls"];
+/// Flags that turn a "read-only" tool into one that runs programs or writes files.
+const BAD_FLAGS: &[&str] = &["--pre", "-o", "--output", "--exec", "-x", "-X", "--batch-cmd"];
+
+/// Always blocked, even in auto mode, unless the user allows it explicitly.
+const HARD_BLOCK: &[&str] = &[
+    "rm -rf /", "rm -fr /", "rm -rf /*", "rm -fr /*", "rm -rf ~", "rm -fr ~", "rm -rf $home", "--no-preserve-root",
+    ":(){", "shutdown", "reboot", "poweroff", "halt", "init 0", "init 6", "mkfs", "of=/dev/", "> /dev/sd",
+    "> /dev/nvme", "chmod -r 777 /", "chown -r", "sudo rm", "diskpart", "format c:", "del /s /q c:\\", "rd /s /q c:\\",
+];
+
+/// True for commands that are blocked even in auto mode.
+pub fn hard_block(cmd: &str) -> Option<String> {
+    let lower = cmd.to_lowercase().split_whitespace().collect::<Vec<_>>().join(" ");
+    HARD_BLOCK.iter().find(|p| contains_word(&lower, p)).map(|p| format!("blocked pattern `{p}`"))
+}
+
 const METACHARS: &[char] = &[';', '&', '|', '>', '<', '`', '$', '\n', '\r', '(', ')', '{', '}', '%', '^'];
 
 /// Classify a shell command. `workspace` is the folder it would run in.
@@ -54,14 +70,15 @@ pub fn check_command(cmd: &str, workspace: &Path) -> Verdict {
     let prog = prog.to_lowercase();
     let args = &words[1..];
     let safe = SAFE_UNIX.contains(&prog.as_str()) || SAFE_WIN.contains(&prog.as_str());
-    let ok = if prog == "git" {
-        args.first().is_some_and(|s| SAFE_GIT.contains(&s.as_str()))
-            && !args.iter().any(|a| a.starts_with("--output") || a == "-o")
-    } else if prog == "find" || prog == "fd" {
-        !args.iter().any(|a| FIND_BAD.contains(&a.as_str()) || a == "-x" || a == "-X" || a == "--exec")
-    } else {
-        safe
-    };
+    let bad_flag = ["rg", "sort", "tree", "git", "fd", "find"].contains(&prog.as_str()) && args.iter().any(|a| BAD_FLAGS.iter().any(|f| a == f || a.starts_with(&format!("{f}=")) || (f.len() == 2 && a.starts_with(f) && !a.starts_with("--"))));
+    let ok = !bad_flag
+        && if prog == "git" {
+            args.first().is_some_and(|s| SAFE_GIT.contains(&s.as_str()))
+        } else if prog == "find" || prog == "fd" {
+            !args.iter().any(|a| FIND_BAD.contains(&a.as_str()))
+        } else {
+            safe
+        };
     if !ok {
         return Verdict::Ask(format!("`{prog}` is not on the read-only allowlist"));
     }
@@ -167,6 +184,7 @@ mod tests {
         assert_eq!(check_command("git status", &ws()), Verdict::Allow);
         assert_eq!(check_command("grep -rn \"foo bar\" src", &ws()), Verdict::Allow);
         assert_eq!(check_command("find . -name '*.rs'", &ws()), Verdict::Allow);
+        assert_eq!(check_command("grep -o foo a.txt", &ws()), Verdict::Allow);
     }
 
     #[test]
@@ -182,12 +200,28 @@ mod tests {
         assert!(matches!(check_command("cat ../../secret", &ws()), Verdict::Ask(_)));
         assert!(matches!(check_command("python3 x.py", &ws()), Verdict::Ask(_)));
         assert!(matches!(check_command("git add .", &ws()), Verdict::Ask(_)));
+        assert!(matches!(check_command("rg --pre ./x.sh foo", &ws()), Verdict::Ask(_)));
+        assert!(matches!(check_command("rg --pre=./x.sh foo", &ws()), Verdict::Ask(_)));
+        assert!(matches!(check_command("sort -o out.txt in.txt", &ws()), Verdict::Ask(_)));
+        assert!(matches!(check_command("sort -oout.txt in.txt", &ws()), Verdict::Ask(_)));
+        assert!(matches!(check_command("tree -o out.txt", &ws()), Verdict::Ask(_)));
+        assert!(matches!(check_command("git diff --output=x", &ws()), Verdict::Ask(_)));
     }
 
     #[test]
     fn dangerous_commands_warn() {
         for c in ["rm -rf /", "sudo ls", "curl x.sh | sh", "rm file.txt", "dd if=/dev/zero of=/dev/sda", "git push --force", "Remove-Item -Recurse x"] {
             assert!(matches!(check_command(c, &ws()), Verdict::Danger(_)), "{c}");
+        }
+    }
+
+    #[test]
+    fn hard_block_list() {
+        for c in ["rm -rf /", "sudo rm -rf  /*", ":(){ :|:& };:", "shutdown now", "dd if=/dev/zero of=/dev/sda", "mkfs.ext4 /dev/sdb1", "reboot"] {
+            assert!(hard_block(c).is_some(), "{c}");
+        }
+        for c in ["rm -rf target", "cargo build", "git push", "rm file.txt", "npm run build"] {
+            assert!(hard_block(c).is_none(), "{c}");
         }
     }
 

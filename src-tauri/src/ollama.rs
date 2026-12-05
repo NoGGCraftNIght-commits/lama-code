@@ -5,7 +5,8 @@ use serde::Serialize;
 use serde_json::{json, Value};
 
 /// Stream NDJSON lines from a response, calling `f` for each parsed object.
-pub async fn ndjson(resp: reqwest::Response, mut f: impl FnMut(Value) -> bool) -> Result<(), String> {
+/// Stops early (Ok) when `cancel` fires.
+pub async fn ndjson(resp: reqwest::Response, cancel: &tokio_util::sync::CancellationToken, mut f: impl FnMut(Value)) -> Result<(), String> {
     if !resp.status().is_success() {
         let code = resp.status();
         let body = resp.text().await.unwrap_or_default();
@@ -13,7 +14,11 @@ pub async fn ndjson(resp: reqwest::Response, mut f: impl FnMut(Value) -> bool) -
     }
     let mut buf = Vec::new();
     let mut stream = resp.bytes_stream();
-    while let Some(chunk) = stream.next().await {
+    loop {
+        let chunk = tokio::select! {
+            c = stream.next() => match c { Some(c) => c, None => break },
+            _ = cancel.cancelled() => return Ok(()),
+        };
         buf.extend_from_slice(&chunk.map_err(|e| e.to_string())?);
         while let Some(pos) = buf.iter().position(|&b| b == b'\n') {
             let line: Vec<u8> = buf.drain(..=pos).collect();
@@ -21,9 +26,7 @@ pub async fn ndjson(resp: reqwest::Response, mut f: impl FnMut(Value) -> bool) -
                 if let Some(e) = v.get("error").and_then(Value::as_str) {
                     return Err(e.to_string());
                 }
-                if !f(v) {
-                    return Ok(());
-                }
+                f(v);
             }
         }
     }
