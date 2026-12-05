@@ -1,0 +1,112 @@
+<!doctype html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Lama Code</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body class="theme-standard">
+<div class="app">
+  <nav class="side" aria-label="Chats">
+    <div class="brand">
+      <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 21v-6l-2-3V6l2-3 2 3h6l2-3 2 3v6l-2 3v6"/><circle cx="10" cy="10" r=".8"/><circle cx="14" cy="10" r=".8"/></svg>
+      <span>Lama Code</span>
+    </div>
+    <button id="newChat" class="btn wide"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>Neuer Chat<kbd>Ctrl N</kbd></button>
+    <label class="sr" for="chatSearch">Chats suchen</label>
+    <input id="chatSearch" class="input" placeholder="Chats suchen…">
+    <div id="chatList" class="chat-list"></div>
+    <div class="side-foot">
+      <button class="nav" data-view="models"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M3 9h18"/></svg>Modelle</button>
+      <button class="nav" data-view="plugins"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M9 3v6M15 3v6M7 9h10v4a5 5 0 0 1-10 0zM12 18v3"/></svg>Plugins &amp; MCP</button>
+      <button class="nav" data-view="settings"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3M4.9 4.9l2.1 2.1M17 17l2.1 2.1M4.9 19.1 7 17M17 7l2.1-2.1"/></svg>Einstellungen</button>
+    </div>
+  </nav>
+
+  <main class="main">
+    <!-- Chat view -->
+    <section id="view-chat" class="view">
+      <header class="bar">
+        <input id="chatTitle" class="title-input" aria-label="Chat-Titel" value="">
+        <label class="sr" for="wsSelect">Arbeitsordner</label>
+        <select id="wsSelect" class="pill"></select>
+        <label class="sr" for="modelSelect">Modell</label>
+        <select id="modelSelect" class="pill mono"></select>
+        <span id="ctx" class="muted small"></span>
+      </header>
+      <div id="messages" class="messages"></div>
+      <footer class="composer-wrap">
+        <div class="composer">
+          <div id="slashMenu" class="slash" hidden></div>
+          <label class="sr" for="input">Nachricht</label>
+          <textarea id="input" rows="2" placeholder="Frag Lama Code … ( / für Befehle )"></textarea>
+          <div class="composer-row">
+            <span class="muted small">Enter senden · Shift+Enter Zeile · / Befehle</span>
+            <button id="stopBtn" class="btn" hidden>Stopp</button>
+            <button id="sendBtn" class="send" aria-label="Senden"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><path d="M12 19V5M5 12l7-7 7 7"/></svg></button>
+          </div>
+        </div>
+      </footer>
+    </section>
+
+    <!-- Models -->
+    <section id="view-models" class="view page" hidden>
+      <h1>Modelle</h1>
+      <h2>Installiert</h2>
+      <div id="installed" class="card list"></div>
+      <div class="row"><h2>Bibliothek</h2>
+        <label class="sr" for="libSearch">Modelle suchen</label>
+        <input id="libSearch" class="input push" placeholder="Modelle suchen (z. B. qwen3)…"></div>
+      <div id="library" class="card list"></div>
+    </section>
+
+    <!-- Plugins -->
+    <section id="view-plugins" class="view page" hidden>
+      <div class="row"><h1>Plugins &amp; MCP</h1><button id="reloadPlugins" class="btn push">Neu laden</button></div>
+      <p class="muted">Automatisch aus Claude Code importiert (<code>~/.claude.json</code>, aktivierte Plugins, Skills, Commands). Eigene Server: <code id="mcpPath"></code></p>
+      <h2>MCP-Server</h2>
+      <div id="mcpList" class="card list"></div>
+      <h2>Skills &amp; Befehle</h2>
+      <div id="cmdList" class="card list"></div>
+    </section>
+
+    <!-- Settings -->
+    <section id="view-settings" class="view page" hidden>
+      <h1>Einstellungen</h1>
+      <h2>Aussehen</h2>
+      <div class="themes">
+        <button class="theme-card" data-theme="standard"><div class="prev prev-std"><i></i><b></b></div><span>Standard</span><small class="muted">Klar und ruhig</small></button>
+        <button class="theme-card" data-theme="glass"><div class="prev prev-glass"><i></i><b></b></div><span>Glass</span><small class="muted">Durchscheinend wie macOS</small></button>
+      </div>
+      <h2>Arbeitsordner</h2>
+      <p class="muted small">Nur in diesen Ordnern darf der Agent Dateien lesen, schreiben und Befehle ausführen.</p>
+      <div id="wsList" class="card list"></div>
+      <button id="addWs" class="btn">Ordner hinzufügen…</button>
+      <h2>Agent</h2>
+      <div class="card list">
+        <label class="item"><span class="grow">Autocompact bei 80 % Kontext</span><input id="setAuto" type="checkbox"></label>
+        <label class="item"><span class="grow">Kontextgröße (num_ctx)</span><input id="setCtx" class="input small-in mono" type="number" min="2048" step="1024"></label>
+        <label class="item"><span class="grow">Max. Schritte pro Antwort</span><input id="setSteps" class="input small-in mono" type="number" min="1" max="200"></label>
+        <label class="item"><span class="grow">Ollama-URL</span><input id="setUrl" class="input mono" style="width:240px"></label>
+      </div>
+      <p class="muted small">Sicherheit: Nur Lese-Befehle (ls, cat, grep, git status …) laufen ohne Nachfrage. Alles andere fragt dich. Gefährliche Befehle werden rot markiert.</p>
+    </section>
+  </main>
+</div>
+
+<dialog id="perm" class="perm">
+  <form method="dialog">
+    <h2 id="permTitle"></h2>
+    <pre id="permDetail" class="mono"></pre>
+    <div class="row">
+      <button value="once" class="btn primary">Einmal erlauben</button>
+      <button value="chat" id="permChat" class="btn">Für diesen Chat erlauben</button>
+      <button value="deny" class="btn ghost">Ablehnen</button>
+    </div>
+  </form>
+</dialog>
+
+<script src="app.js"></script>
+</body>
+</html>
