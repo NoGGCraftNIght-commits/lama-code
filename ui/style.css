@@ -139,3 +139,73 @@ code, .mono, kbd, pre { font-family: var(--mono); }
 .perm.danger h2 { color: var(--danger); }
 .perm pre { background: var(--bg); border: 1px solid var(--line2); border-radius: 8px; padding: 10px 12px; max-height: 320px; overflow: auto; white-space: pre-wrap; font-size: 12.5px; margin: 0 0 14px; }
 body.theme-glass .perm pre { background: rgba(255,255,255,.7); }
+
+/* ---------- v0.2: diff, thinking, queue, attachments, todos, dialogs ---------- */
+.row.tight { gap: 6px; flex-wrap: nowrap; }
+.btn.icon { padding: 0; width: 40px; min-height: 40px; justify-content: center; flex: none; }
+.composer .btn.icon { width: 32px; min-height: 32px; border: 0; }
+.wide-in { width: 100%; margin-bottom: 8px; min-height: 38px; }
+.diff span { display: block; }
+.diff .add { background: rgba(63, 185, 80, .16); color: #3fb950; }
+.diff .del { background: rgba(248, 81, 73, .16); color: #f85149; }
+.diff .hunk { color: var(--muted); }
+.diff .dh { color: var(--muted); font-weight: 600; }
+body.theme-glass .diff .add { color: #1a7f37; } body.theme-glass .diff .del { color: #cf222e; }
+@media (prefers-color-scheme: light) { body.theme-standard .diff .add { color: #1a7f37; } body.theme-standard .diff .del { color: #cf222e; } }
+.stat { font-size: 11.5px; font-weight: 600; } .stat.add { color: var(--ok); } .stat.del { color: var(--danger); }
+.shot { display: block; max-width: calc(100% - 20px); margin: 0 10px 10px; border-radius: 8px; border: 1px solid var(--line); }
+.thumb { display: block; max-width: 220px; max-height: 160px; margin-top: 8px; border-radius: 8px; }
+.thinking { border: 0; border-left: 2px solid var(--line2); padding-left: 10px; max-height: none; color: var(--muted); font-size: 12.5px; }
+.thinking summary { cursor: pointer; font-weight: 500; list-style: none; user-select: none; }
+.thinking summary::before { content: '▸ '; } .thinking[open] summary::before { content: '▾ '; }
+.think-body { white-space: pre-wrap; max-height: 260px; overflow: auto; margin-top: 6px; font-style: italic; line-height: 1.55; }
+.msg-user.queued { opacity: .6; border-style: dashed; }
+.msg-user .tag { margin-left: 6px; }
+.meta { color: var(--muted); font-size: 12px; text-align: right; }
+.banner { text-align: center; font-size: 12.5px; padding: 8px 12px; border-radius: 8px; background: var(--raise); border: 1px dashed var(--line2); color: var(--soft); }
+.archive > summary, .summary-box > summary { color: var(--muted); font-size: 12.5px; cursor: pointer; padding: 6px 0; }
+.archive { opacity: .75; display: flex; flex-direction: column; gap: 14px; }
+.summary-box { padding: 0 12px; font-family: var(--sans); }
+.atts { display: flex; flex-wrap: wrap; gap: 4px; }
+.att { display: inline-flex; align-items: center; gap: 4px; }
+.att .x { background: none; border: 0; padding: 0 2px; color: var(--muted); }
+.todos { max-width: 820px; margin: 0 auto 8px; padding: 8px 12px; background: var(--panel); border: 1px solid var(--line); border-radius: 10px; font-size: 12.5px; display: flex; flex-direction: column; gap: 2px; }
+.todo.done { color: var(--muted); text-decoration: line-through; }
+.todo.in_progress { color: var(--accent); font-weight: 600; }
+.pill.mode-auto { color: var(--danger); border-color: var(--danger); }
+.pill.mode-plan { color: var(--accent); border-color: var(--accent); }
+button.pill { cursor: pointer; }
+.chat-item i { display: grid; color: var(--muted); }
+.chat-item.locked span { color: var(--muted); font-style: italic; }
+.chat-item small.tag { margin: 0; font-size: 10.5px; }
+.chat-item .dot { width: 6px; height: 6px; }
+.overlay { position: fixed; inset: 0; display: grid; place-items: center; background: rgba(0,0,0,.35); z-index: 50; }
+.overlay .card { padding: 18px 22px; }
+.perm input { color: var(--text); }
+
+/* ---------- window chrome: macOS traffic lights (Glass on Linux/Windows) ---------- */
+.winbar { display: none; }
+body.custom-chrome .winbar { display: flex; align-items: center; height: 22px; margin: -4px 0 -2px; padding: 0 4px; }
+.lights { display: flex; gap: 8px; }
+.light { width: 12px; height: 12px; border-radius: 50%; border: .5px solid rgba(0,0,0,.18); padding: 0; display: grid; place-items: center; }
+.light svg { width: 8px; height: 8px; stroke: rgba(0,0,0,.6); stroke-width: 1.4; fill: none; opacity: 0; }
+.light.max svg { fill: rgba(0,0,0,.6); stroke: none; }
+.lights:hover .light svg, .light:focus-visible svg { opacity: 1; }
+.light.close { background: #ff5f57; } .light.min { background: #febc2e; } .light.max { background: #28c840; }
+body.custom-chrome .app { border-radius: 10px; overflow: hidden; border: .5px solid rgba(0,0,0,.25); box-shadow: inset 0 0 0 .5px rgba(255,255,255,.5); }
+
+/* ---------- Glass: closer to macOS (SF font, Finder-style selection, softer controls) ---------- */
+body.theme-glass { --sans: -apple-system, BlinkMacSystemFont, "SF Pro Text", Inter, "Segoe UI", system-ui, sans-serif; font-size: 13px; }
+body.theme-glass .side { width: 250px; border-right: .5px solid rgba(0,0,0,.12); }
+body.theme-glass .chat-item, body.theme-glass .nav { padding: 6px 10px; border-radius: 6px; }
+body.theme-glass .chat-item.active, body.theme-glass .nav.active { background: var(--accent); color: #fff; }
+body.theme-glass .chat-item.active .del, body.theme-glass .chat-item.active i { color: rgba(255,255,255,.8); }
+body.theme-glass .chat-list .group { text-transform: none; letter-spacing: 0; font-size: 11px; color: rgba(0,0,0,.45); }
+body.theme-glass .btn { border-radius: 6px; min-height: 30px; box-shadow: 0 .5px 1px rgba(0,0,0,.12); border: .5px solid rgba(0,0,0,.12); background: rgba(255,255,255,.85); }
+body.theme-glass .btn.primary { background: linear-gradient(#3b8cf5, #0a64d8); color: #fff; }
+body.theme-glass .btn.icon { min-height: 30px; width: 30px; }
+body.theme-glass .pill, body.theme-glass .input { border-radius: 6px; border: .5px solid rgba(0,0,0,.15); background: rgba(255,255,255,.8); box-shadow: inset 0 .5px 1px rgba(0,0,0,.06); }
+body.theme-glass .bar { background: rgba(255,255,255,.35); border-bottom: .5px solid rgba(0,0,0,.1); }
+body.theme-glass .composer { border-radius: 14px; border: .5px solid rgba(0,0,0,.12); box-shadow: 0 8px 30px rgba(0,0,0,.08); }
+body.theme-glass .perm { border: .5px solid rgba(0,0,0,.15); box-shadow: 0 20px 60px rgba(0,0,0,.3); border-radius: 12px; }
+body.theme-glass :focus-visible { outline: 3px solid rgba(10,95,194,.45); outline-offset: 1px; }

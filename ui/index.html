@@ -9,11 +9,21 @@
 <body class="theme-standard">
 <div class="app">
   <nav class="side" aria-label="Chats">
+    <div class="winbar" data-tauri-drag-region>
+      <div class="lights">
+        <button id="winClose" class="light close" aria-label="Fenster schließen"><svg viewBox="0 0 12 12" aria-hidden="true"><path d="M3.5 3.5l5 5M8.5 3.5l-5 5"/></svg></button>
+        <button id="winMin" class="light min" aria-label="Minimieren"><svg viewBox="0 0 12 12" aria-hidden="true"><path d="M3 6h6"/></svg></button>
+        <button id="winMax" class="light max" aria-label="Maximieren"><svg viewBox="0 0 12 12" aria-hidden="true"><path d="M3.5 8.5V4.5l4 4zM8.5 3.5v4l-4-4z"/></svg></button>
+      </div>
+    </div>
     <div class="brand">
       <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 21v-6l-2-3V6l2-3 2 3h6l2-3 2 3v6l-2 3v6"/><circle cx="10" cy="10" r=".8"/><circle cx="14" cy="10" r=".8"/></svg>
       <span>Lama Code</span>
     </div>
-    <button id="newChat" class="btn wide"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>Neuer Chat<kbd>Ctrl N</kbd></button>
+    <div class="row tight">
+      <button id="newChat" class="btn grow"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>Neuer Chat<kbd>Ctrl N</kbd></button>
+      <button id="newPrivate" class="btn icon" title="Privater Chat (wird nicht gespeichert) – Ctrl Shift N" aria-label="Privater Chat"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><path d="M3 12s3.5-6 9-6 9 6 9 6-3.5 6-9 6-9-6-9-6z"/><path d="M4 20 20 4"/></svg></button>
+    </div>
     <label class="sr" for="chatSearch">Chats suchen</label>
     <input id="chatSearch" class="input" placeholder="Chats suchen…">
     <div id="chatList" class="chat-list"></div>
@@ -27,22 +37,30 @@
   <main class="main">
     <!-- Chat view -->
     <section id="view-chat" class="view">
-      <header class="bar">
+      <header class="bar" data-tauri-drag-region>
         <input id="chatTitle" class="title-input" aria-label="Chat-Titel" value="">
         <label class="sr" for="wsSelect">Arbeitsordner</label>
         <select id="wsSelect" class="pill"></select>
         <label class="sr" for="modelSelect">Modell</label>
         <select id="modelSelect" class="pill mono"></select>
+        <label class="sr" for="modeSelect">Modus</label>
+        <select id="modeSelect" class="pill" title="Normal: fragt bei unsicheren Aktionen · Auto: fragt nur bei sehr gefährlichen Befehlen · Plan: nur lesen und planen">
+          <option value="normal">Normal</option><option value="auto">Auto</option><option value="plan">Plan</option>
+        </select>
+        <button id="undoBtn" class="pill" title="Dateiänderungen der letzten Aufgabe zurücknehmen">Rückgängig</button>
         <span id="ctx" class="muted small"></span>
       </header>
       <div id="messages" class="messages"></div>
       <footer class="composer-wrap">
+        <div id="todos" class="todos" hidden></div>
         <div class="composer">
           <div id="slashMenu" class="slash" hidden></div>
+          <div id="atts" class="atts" hidden></div>
           <label class="sr" for="input">Nachricht</label>
-          <textarea id="input" rows="2" placeholder="Frag Lama Code … ( / für Befehle )"></textarea>
+          <textarea id="input" rows="2" placeholder="Frag Lama Code … ( / Befehle · @ Dateien )"></textarea>
           <div class="composer-row">
-            <span class="muted small">Enter senden · Shift+Enter Zeile · / Befehle</span>
+            <button id="attachBtn" class="btn icon ghost" title="Dateien, ZIPs oder Bilder anhängen" aria-label="Anhängen"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><path d="M21 11.5 12.5 20a5 5 0 0 1-7-7L14 4.5a3.5 3.5 0 0 1 5 5L10.5 18a2 2 0 0 1-3-3L15 7.5"/></svg></button>
+            <span id="hint" class="muted small">Enter senden · Shift+Enter Zeile · Dateien hineinziehen</span>
             <button id="stopBtn" class="btn" hidden>Stopp</button>
             <button id="sendBtn" class="send" aria-label="Senden"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><path d="M12 19V5M5 12l7-7 7 7"/></svg></button>
           </div>
@@ -86,11 +104,17 @@
       <h2>Agent</h2>
       <div class="card list">
         <label class="item"><span class="grow">Autocompact bei 80 % Kontext</span><input id="setAuto" type="checkbox"></label>
-        <label class="item"><span class="grow">Kontextgröße (num_ctx)</span><input id="setCtx" class="input small-in mono" type="number" min="2048" step="1024"></label>
+        <label class="item"><span class="grow">Kontextgröße <span class="muted small">(0 = Maximum des Modells)</span></span><input id="setCtx" class="input small-in mono" type="number" min="0" step="1024"></label>
         <label class="item"><span class="grow">Max. Schritte pro Antwort</span><input id="setSteps" class="input small-in mono" type="number" min="1" max="200"></label>
+        <label class="item"><span class="grow">Modell für Sub-Agenten und Memory <span class="muted small">(klein und schnell)</span></span><select id="setSub" class="pill mono"></select></label>
+        <label class="item"><span class="grow">Testbrowser unsichtbar (headless)</span><input id="setHeadless" type="checkbox"></label>
         <label class="item"><span class="grow">Ollama-URL</span><input id="setUrl" class="input mono" style="width:240px"></label>
       </div>
-      <p class="muted small">Sicherheit: Nur Lese-Befehle (ls, cat, grep, git status …) laufen ohne Nachfrage. Alles andere fragt dich. Gefährliche Befehle werden rot markiert.</p>
+      <h2>Chats</h2>
+      <div class="card list">
+        <div class="item"><span class="grow">Verschlüsselt und schreibgeschützt in <code id="chatDir" class="small"></code></span><button id="lockBtn" class="btn">Chats sperren</button></div>
+      </div>
+      <p class="muted small">Sicherheit: Im Modus Normal laufen nur Lese-Befehle (ls, cat, grep, git status …) ohne Nachfrage. Im Modus Auto fragt die App nur bei sehr gefährlichen Befehlen (z. B. <code>sudo rm -rf /</code>, Forkbomb, shutdown). Gefährliche Befehle werden rot markiert.</p>
     </section>
   </main>
 </div>
@@ -106,6 +130,24 @@
     </div>
   </form>
 </dialog>
+
+<dialog id="pw" class="perm">
+  <form id="pwForm">
+    <h2 id="pwTitle"></h2>
+    <p id="pwText" class="muted small"></p>
+    <label class="sr" for="pwInput">Passwort</label>
+    <input id="pwInput" class="input wide-in" type="password" autocomplete="current-password" placeholder="Passwort">
+    <label class="sr" for="pwInput2">Passwort wiederholen</label>
+    <input id="pwInput2" class="input wide-in" type="password" autocomplete="new-password" placeholder="Passwort wiederholen">
+    <p id="pwErr" class="error" role="alert"></p>
+    <div class="row">
+      <button id="pwOk" class="btn primary" type="submit"></button>
+      <button id="pwSkip" class="btn ghost" type="button">Später</button>
+    </div>
+  </form>
+</dialog>
+
+<div id="closing" class="overlay" hidden><div class="card">Projekt-Memory wird aktualisiert, dann schließt Lama Code …</div></div>
 
 <script src="app.js"></script>
 </body>

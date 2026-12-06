@@ -2,7 +2,7 @@
 //!
 //! Writing needs only the public key, so the app can save chats without a password.
 //! Reading needs the private key, which is stored encrypted with a key derived from the
-//! user's password (scrypt). `tools/lama_decrypt.py` implements the same format.
+//! user's password (scrypt). `lama_decrypt.py` (kept outside this repo) implements the same format.
 //!
 //! keys.json : {"v":1,"pub","salt","n_log","r","p","nonce","enc_priv"} (base64 fields)
 //! chat file : b"LAMA1" | ephemeral X25519 public key (32) | ChaCha20-Poly1305 ciphertext

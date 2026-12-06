@@ -7,6 +7,8 @@
 | [Ollama](https://ollama.com/download) | 0.5 oder neuer (Tool-Calling) | führt die Modelle aus |
 | Ein Modell mit **Tools**-Support | z. B. `qwen3`, `qwen3-coder`, `llama3.1`, `mistral-nemo`, `gpt-oss` | der Agent braucht Function Calling |
 | Internet | – | Modell-Bibliothek, `web_search`, `web_fetch` |
+| Firefox + [geckodriver](https://github.com/mozilla/geckodriver/releases) | optional | Testbrowser (`browser_*`-Tools) |
+| Python 3.8+ | optional | `lama_decrypt.py`, um Chats ohne die App zu lesen |
 
 Ollama muss laufen (`ollama serve` oder die Ollama-Desktop-App). Standard-URL: `http://127.0.0.1:11434` (änderbar in den Einstellungen).
 
