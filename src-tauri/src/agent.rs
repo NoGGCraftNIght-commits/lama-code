@@ -143,9 +143,71 @@ async fn model_info(app: &App, model: &str) -> (u64, bool) {
     (ctx, vision)
 }
 
+/// Context for a model: the user's override, else the largest that keeps the model fully on the GPU.
 async fn ctx_len(app: &App, model: &str) -> u64 {
     let o = app.settings.lock().unwrap().ctx_override as u64;
-    if o > 0 { o } else { model_info(app, model).await.0 }
+    if o > 0 {
+        return o;
+    }
+    if let Some(c) = app.ctx_fit.lock().unwrap().get(model) {
+        return *c;
+    }
+    let max = model_info(app, model).await.0;
+    info_all(app, "Messe einmalig, wie viel Kontext auf die GPU passt …");
+    let c = fit_search(max, |c| on_gpu(app, model, c)).await;
+    let mut fit = app.ctx_fit.lock().unwrap();
+    fit.insert(model.into(), c);
+    let _ = std::fs::write(app.dir.join("ctx_fit.json"), serde_json::to_vec(&*fit).unwrap_or_default());
+    c
+}
+
+fn info_all(app: &App, m: &str) {
+    for id in app.running.lock().unwrap().keys() {
+        info(app, id, m);
+    }
+}
+
+/// Load the model with `ctx` (empty prompt = load only) and report whether it sits fully on the GPU.
+async fn on_gpu(app: &App, model: &str, ctx: u64) -> Option<bool> {
+    let base = app.settings.lock().unwrap().ollama_url.clone();
+    app.http.post(format!("{base}/api/generate")).json(&json!({"model": model, "prompt": "", "options": {"num_ctx": ctx}})).send().await.ok()?.bytes().await.ok()?;
+    let ps: Value = app.http.get(format!("{base}/api/ps")).send().await.ok()?.json().await.ok()?;
+    let m = ps["models"].as_array()?.iter().find(|m| m["name"] == model || m["model"] == model)?;
+    Some(m["size_vram"].as_u64()? >= m["size"].as_u64()?)
+}
+
+/// Double from 8k while the model stays on the GPU, then narrow down in 2 steps (multiples of 1024).
+/// No answer from Ollama: use `max`. Not even 8k fits: 8k (the weights alone are too big).
+pub async fn fit_search<F, Fut>(max: u64, mut fits: F) -> u64
+where
+    F: FnMut(u64) -> Fut,
+    Fut: Future<Output = Option<bool>>,
+{
+    let mut c = max.min(8192);
+    let mut lo = 0;
+    let mut hi;
+    loop {
+        match fits(c).await {
+            None => return if lo > 0 { lo } else { max },
+            Some(true) if c >= max => return max,
+            Some(true) => { lo = c; c = (c * 2).min(max); }
+            Some(false) => { hi = c; break; }
+        }
+    }
+    if lo == 0 {
+        return c;
+    }
+    for _ in 0..2 {
+        let mid = (lo + hi) / 2 / 1024 * 1024;
+        if mid <= lo {
+            break;
+        }
+        match fits(mid).await {
+            Some(true) => lo = mid,
+            _ => hi = mid,
+        }
+    }
+    lo
 }
 
 /// Share of the loaded model that sits in system RAM (percent).
@@ -666,7 +728,8 @@ mod tests {
                     let path = head.split_whitespace().nth(1).unwrap_or("").to_string();
                     let (delay, out) = match path.as_str() {
                         "/api/show" => (0, json!({"model_info": {"x.context_length": ctx}, "capabilities": ["tools"]}).to_string()),
-                        "/api/ps" => (0, "{\"models\":[]}".into()),
+                        "/api/ps" | "/api/tags" => (0, "{\"models\":[]}".into()),
+                        "/api/generate" => (0, "{\"done\":true}".into()),
                         _ => {
                             seen.lock().unwrap().push(serde_json::from_slice(&body).unwrap_or_default());
                             script.lock().unwrap().pop_front().unwrap_or((0, "{\"message\":{\"content\":\"end\"},\"done\":true}\n".into()))
@@ -774,6 +837,16 @@ mod tests {
         assert!(app.store.load(&id).is_err());
         assert!(!d.join("chats/t1.lama").exists());
         let _ = std::fs::remove_dir_all(&d);
+    }
+
+    #[tokio::test]
+    async fn context_search_stays_on_gpu() {
+        let fits = |limit: u64| move |c: u64| async move { Some(c <= limit) };
+        let c = fit_search(262_144, fits(30_000)).await;
+        assert!((24_576..=30_000).contains(&c), "{c}");
+        assert_eq!(fit_search(32_768, fits(u64::MAX)).await, 32_768);
+        assert_eq!(fit_search(262_144, fits(1000)).await, 8192);
+        assert_eq!(fit_search(262_144, |_| async { None }).await, 262_144);
     }
 
     #[test]

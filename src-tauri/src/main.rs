@@ -37,6 +37,8 @@ pub struct App {
     pub emit: Emit,
     /// model -> (context length, vision)
     pub model_cache: Mutex<HashMap<String, (u64, bool)>>,
+    /// model -> context that fits in VRAM (measured once per run).
+    pub ctx_fit: Mutex<HashMap<String, u64>>,
     pub browser: tokio::sync::Mutex<Option<browser::Browser>>,
 }
 
@@ -44,6 +46,7 @@ impl App {
     pub fn new(dir: PathBuf, cfg_dir: PathBuf, emit: Emit) -> App {
         App {
             settings: Mutex::new(store::load_settings(&dir)),
+            ctx_fit: Mutex::new(std::fs::read(dir.join("ctx_fit.json")).ok().and_then(|b| serde_json::from_slice(&b).ok()).unwrap_or_default()),
             store: Store::new(dir.clone()),
             dir,
             cfg_dir,
