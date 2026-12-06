@@ -239,8 +239,8 @@ listen('agent', (e) => {
 /** A run ended: start the next queued message, refresh the view. */
 async function done(id) {
   st.running.delete(id);
-  const next = (st.queue[id] || []).shift();
   if (st.chat && st.chat.id === id) await openChat(id, true);
+  const next = (st.queue[id] || []).shift(); // after the redraw, so the first queued bubble is this one
   if (next) dispatch(id, next.text, next.atts, true);
   else refreshChats();
 }
